@@ -1,13 +1,56 @@
-import unittest, crawl
+import unittest
+from crawl import normalize_url, get_heading_from_html, get_paragraph_from_html
 
 class TestNormalizeURL(unittest.TestCase):
-    def test_secure(self):
-        self.assertEqual(crawl.normalize_url("https://www.boot.dev/blog/path/"), "www.boot.dev/blog/path")
-        self.assertEqual(crawl.normalize_url("https://www.boot.dev/blog/path/"), "www.boot.dev/blog/path")
+    def test_secure_protocol(self):
+        actual = normalize_url("https://www.boot.dev/blog/path/")
+        expected = "www.boot.dev/blog/path"
+        self.assertEqual(actual, expected)
 
-    def test_unsecure(self):
-        self.assertEqual(crawl.normalize_url("http://www.boot.dev/blog/path/"), "www.boot.dev/blog/path")
-        self.assertEqual(crawl.normalize_url("http://www.boot.dev/blog/path/"), "www.boot.dev/blog/path")
+    def test_secure_protocol_without_home_path(self):
+        actual = normalize_url("https://www.boot.dev/blog/path")
+        expected = "www.boot.dev/blog/path"
+        self.assertEqual(actual, expected)
 
-    def test_noprotocol(self):
-        self.assertEqual(crawl.normalize_url("www.boot.dev/blog/path"), "www.boot.dev/blog/path")
+    def test_unsecure_protocol(self):
+        actual = normalize_url("http://www.boot.dev/blog/path/")
+        expected = "www.boot.dev/blog/path"
+        self.assertEqual(actual, expected)
+
+    def test_unsecure_protocol_without_home_path(self):
+        actual = normalize_url("http://www.boot.dev/blog/path")
+        expected = "www.boot.dev/blog/path"
+        self.assertEqual(actual, expected)
+
+    def test_no_protocol(self):
+        actual = normalize_url("www.boot.dev/blog/path/")
+        expected = "www.boot.dev/blog/path"
+        self.assertEqual(actual, expected)
+
+    def test_no_protocol_without_home_path(self):
+        actual = normalize_url("www.boot.dev/blog/path")
+        expected = "www.boot.dev/blog/path"
+        self.assertEqual(actual, expected)
+
+
+
+class TestCaptureElements(unittest.TestCase):
+    def test_heading_one(self):
+        actual = get_heading_from_html("<h1>html rocks-ish!</h1>")
+        expected = "html rocks-ish!"
+        self.assertEqual(actual, expected)
+
+    def test_heading_two(self):
+        actual = get_heading_from_html("<h2>html still rocks-ish!</h2>")
+        expected = "html still rocks-ish!"
+        self.assertEqual(actual, expected)
+
+    def test_heading_one_and_two(self):
+        actual = get_heading_from_html("<h2>html still rocks-ish!</h2><h1>html rocks-ish!</h1>")
+        expected = "html rocks-ish!"
+        self.assertEqual(actual, expected)
+
+    def test_no_heading(self):
+        actual = get_heading_from_html("<p>html sucks-ish!</p>")
+        expected = ""
+        self.assertEqual(actual, expected)
