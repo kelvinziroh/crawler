@@ -18,3 +18,12 @@ def get_heading_from_html(html: str) -> str:
         return soup.h2.text
     else:
         return ""
+
+def get_paragraph_from_html(html: str) -> str:
+    soup = BeautifulSoup(html, "html.parser")
+    if soup.main and soup.main.p:
+        return soup.main.p.text
+    elif soup.p:
+        return soup.p.text
+    else:
+        return ""
