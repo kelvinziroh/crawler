@@ -38,3 +38,14 @@ def get_urls_from_html(html: str, base_url: str) -> list:
         abs_url = urljoin(base_url, rel_url)
         abs_urls.append(abs_url)
     return abs_urls
+
+
+def get_images_from_html(html: str, base_url: str) -> list:
+    soup = BeautifulSoup(html, "html.parser")
+    elements = soup.find_all("img")
+    abs_img_urls = []
+    for element in elements:
+        rel_url = element.get("src")
+        abs_url = urljoin(base_url, rel_url)
+        abs_img_urls.append(abs_url)
+    return abs_img_urls

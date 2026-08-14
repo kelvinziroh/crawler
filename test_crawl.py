@@ -1,5 +1,5 @@
 import unittest
-from crawl import normalize_url, get_heading_from_html, get_paragraph_from_html, get_urls_from_html
+from crawl import *
 
 class TestNormalizeURL(unittest.TestCase):
     def test_secure_protocol(self):
@@ -131,13 +131,13 @@ class TestCaptureElements(unittest.TestCase):
     def test_relative_urls(self):
         input_url = "https//crawler-test.com"
         input_body = """<html><body>
-            <a href="https://crawler-test.com/about-us">
+            <a href="/about-us">
                 <span>About Us</span>
             </a>
-            <a href="https://crawler-test.com/about-us/founders">
+            <a href="/about-us/founders">
                 <span>Our Founders</span>
             </a>
-            <a href="https://crawler-test.com/about-us/founders/lavinci">
+            <a href="/about-us/founders/lavinci">
                 <span>Lavinci</span>
             </a>
         </body></html>"""
@@ -153,4 +153,18 @@ class TestCaptureElements(unittest.TestCase):
         input_body = "<p>No more clickable links here!</p>"
         actual = get_urls_from_html(input_body, input_url)
         expected = []
+        self.assertEqual(actual, expected)
+
+    def test_get_images_from_html_relative(self):
+        input_url = "https://crawler-test.com"
+        input_body = '<html><body><img src="/logo.png" alt="Logo"></body></html>'
+        actual = get_images_from_html(input_body, input_url)
+        expected = ["https://crawler-test.com/logo.png"]
+        self.assertEqual(actual, expected)
+
+    def test_get_images_from_html_absolute(self):
+        input_url = "https://crawler-test.com"
+        input_body = '<html><body><img src="https://crawler-test.com/logo.png" alt="Logo"></body></html>'
+        actual = get_images_from_html(input_body, input_url)
+        expected = ["https://crawler-test.com/logo.png"]
         self.assertEqual(actual, expected)
