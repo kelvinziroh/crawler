@@ -29,40 +29,54 @@ def normalize_url(url: str) -> str:
 
 def get_heading_from_html(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
-    if soup.h1:
-        return soup.h1.text
-    elif soup.h2:
-        return soup.h2.text
-    else:
-        return ""
+    h_tag = soup.find("h1") or soup.find("h2")
+    return h_tag.get_text(strip=True) if isinstance(h_tag, Tag) else ""
+
 
 def get_paragraph_from_html(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
-    if soup.main and soup.main.p:
-        return soup.main.p.text
-    elif soup.p:
-        return soup.p.text
+    main_section = soup.find("main")
+    if isinstance(main_section, Tag):
+        first_p = main_section.find("p")
     else:
-        return ""
+        first_p = soup.find("p")
+
+    return first_p.get_text(strip=True) if isinstance(first_p, Tag) else ""
 
 
 def get_urls_from_html(html: str, base_url: str) -> list:
+    urls = []
     soup = BeautifulSoup(html, "html.parser")
     elements = soup.find_all("a")
-    abs_urls = []
+
     for element in elements:
-        rel_url = element.get("href")
-        abs_url = urljoin(base_url, rel_url)
-        abs_urls.append(abs_url)
-    return abs_urls
+        if not isinstance(element, Tag):
+            continue
+        url = element.get("href")
+        if isinstance(url, str) and url:
+            try:
+                abs_url = urljoin(base_url, url)
+                urls.append(abs_url)
+            except Exception as e:
+                print(f"{str(e)}: {url}")
+
+    return urls
 
 
 def get_images_from_html(html: str, base_url: str) -> list:
+    urls = []
     soup = BeautifulSoup(html, "html.parser")
     elements = soup.find_all("img")
-    abs_img_urls = []
+
     for element in elements:
-        rel_url = element.get("src")
-        abs_url = urljoin(base_url, rel_url)
-        abs_img_urls.append(abs_url)
-    return abs_img_urls
+        if not isinstance(element, Tag):
+            continue
+        src = element.get("src")
+        if isinstance(src, str) and src:
+            try:
+                abs_url = urljoin(base_url, src)
+                urls.append(abs_url)
+            except Exception as e:
+                print(f"{str(e)}: {src}")
+
+    return urls

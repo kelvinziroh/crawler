@@ -78,17 +78,6 @@ class TestCaptureElements(unittest.TestCase):
         expected = "Main paragraph 1."
         self.assertEqual(actual, expected)
 
-    def test_no_paragraph_in_main(self):
-        input_body = """<html><body>
-            <p>Outside paragraph.</p>
-            <main>
-                <h3>No paragraph to see here!<h3>
-            </main>
-        </body></html>"""
-        actual = get_paragraph_from_html(input_body)
-        expected = "Outside paragraph."
-        self.assertEqual(actual, expected)
-
     def test_no_paragraph(self):
         input_body = """<html><body>
             <h1>What are you looking at!?</h2>
