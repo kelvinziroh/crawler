@@ -1,4 +1,4 @@
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin
 from bs4 import BeautifulSoup, Tag
 
 def normalize_url(url: str) -> str:
@@ -27,3 +27,14 @@ def get_paragraph_from_html(html: str) -> str:
         return soup.p.text
     else:
         return ""
+
+
+def get_urls_from_html(html: str, base_url: str) -> list:
+    soup = BeautifulSoup(html, "html.parser")
+    elements = soup.find_all("a")
+    abs_urls = []
+    for element in elements:
+        rel_url = element.get("href")
+        abs_url = urljoin(base_url, rel_url)
+        abs_urls.append(abs_url)
+    return abs_urls

@@ -1,5 +1,5 @@
 import unittest
-from crawl import normalize_url, get_heading_from_html, get_paragraph_from_html
+from crawl import normalize_url, get_heading_from_html, get_paragraph_from_html, get_urls_from_html
 
 class TestNormalizeURL(unittest.TestCase):
     def test_secure_protocol(self):
@@ -98,4 +98,59 @@ class TestCaptureElements(unittest.TestCase):
         </body></html>"""
         actual = get_paragraph_from_html(input_body)
         expected = ""
+        self.assertEqual(actual, expected)
+
+    def test_urls(self):
+        input_url = "https://crawler-test.com"
+        input_body = '<html><body><a href="https://crawler-test.com"><span>Boot.dev</span></a></body></html>'
+        actual = get_urls_from_html(input_body, input_url)
+        expected = ["https://crawler-test.com"]
+        self.assertEqual(actual, expected)
+
+    def test_multiple_urls(self):
+        input_url = "https://crawler-test.com"
+        input_body = """<html><body>
+            <a href="https://crawler-test.com">
+                <span>Boot.dev</span>
+            </a>
+            <a href="https://crawler-test2.com">
+                <span>Boot.dev</span>
+            </a>
+            <a href="https://crawler-test3.com">
+                <span>Boot.dev</span>
+            </a>
+        </body></html>"""
+        actual = get_urls_from_html(input_body, input_url)
+        expected = [
+            "https://crawler-test.com",
+            "https://crawler-test2.com",
+            "https://crawler-test3.com"
+        ]
+        self.assertEqual(actual, expected)
+
+    def test_relative_urls(self):
+        input_url = "https//crawler-test.com"
+        input_body = """<html><body>
+            <a href="https://crawler-test.com/about-us">
+                <span>About Us</span>
+            </a>
+            <a href="https://crawler-test.com/about-us/founders">
+                <span>Our Founders</span>
+            </a>
+            <a href="https://crawler-test.com/about-us/founders/lavinci">
+                <span>Lavinci</span>
+            </a>
+        </body></html>"""
+        actual = get_urls_from_html(input_body, input_url)
+        expected = [
+            "https://crawler-test.com/about-us",
+            "https://crawler-test.com/about-us/founders",
+            "https://crawler-test.com/about-us/founders/lavinci"
+        ]
+
+    def test_no_urls(self):
+        input_url = "https//crawler-test.com"
+        input_body = "<p>No more clickable links here!</p>"
+        actual = get_urls_from_html(input_body, input_url)
+        expected = []
         self.assertEqual(actual, expected)
