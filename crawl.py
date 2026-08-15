@@ -11,7 +11,45 @@ class PageData(TypedDict):
     image_urls: list[str]
 
 
-def get_html(url):
+
+def crawl_page(
+    base_url: str,
+    current_url: str | None = None,
+    page_data: dict[str, PageData] | None = None
+) -> dict[str, PageData]:
+    # initialize variables with None value
+    if current_url is None:
+        current_url = base_url
+    if page_data is None:
+        page_data = {}
+
+    # compare domains
+    if urlsplit(current_url).netloc != urlsplit(base_url).netloc:
+        return page_data
+
+    # check current url to see whether it has been crawled
+    normalized_url = normalize_url(current_url)
+    if normalized_url in page_data:
+        return page_data
+
+    # get html content from the current url
+    print(f'Crawling page on link: "{current_url}"')
+    html = get_html(current_url)
+    if html is None:
+        return page_data
+
+    # Extract current page's data
+    page_data[normalized_url] = extract_page_data(html, current_url)
+
+    # Recursively crawl each URL
+    for url in get_urls_from_html(html, base_url):
+        crawl_page(base_url, url, page_data)
+
+    return page_data
+
+
+
+def get_html(url: str):
     try:
         r = requests.get(url, headers={"User-Agent": "BootCrawler/1.0"})
     except Exception as e:
