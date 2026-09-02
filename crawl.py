@@ -78,7 +78,7 @@ class AsyncCrawler():
         if not should_visit:
             return
 
-        print(f"Crawling page: {current_url}...")
+        # print(f"Crawling page: {current_url}...")
 
         try:
             async with self.semaphore:
