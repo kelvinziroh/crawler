@@ -2,6 +2,101 @@ from urllib.parse import urlsplit, urljoin
 from bs4 import BeautifulSoup, Tag
 from typing import TypedDict
 import requests
+import aiohttp
+import asyncio
+
+class AsyncCrawler():
+    def __init__(
+        self,
+        base_url,
+        max_concurrency,
+    ):
+        self.base_url = base_url
+        self.base_domain = urlsplit(base_url).netloc
+        self.page_data = {}
+        self.lock = asyncio.Lock()
+        self.semaphore = asyncio.Semaphore(max_concurrency)
+        self.session = aiohttp.ClientSession()
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        await self.session.close()
+
+    async def add_page_visit(self, url):
+        normalized_url = normalize_url(url)
+
+        async with self.lock:
+            if normalized_url in self.page_data:
+                return False
+
+            # Mark as visitied
+            self.page_data[normalized_url] = None
+            return True
+
+    async def get_html(self, url):
+        try:
+            async with self.session.get(url, headers={"User-Agent": "BootCrawler/1.0"}) as resp:
+
+                if resp.status >= 400:
+                    raise Exception(
+                        f"HTTP error: {resp.status} {resp.reason}"
+                    )
+
+                content_type = resp.headers.get("content-type", "")
+
+                if "text/html" not in content_type:
+                    raise Exception(
+                        f"non-HTML response: {content_type}"
+                    )
+
+                return await resp.text()
+        except aiohttp.ClientError as e:
+            raise Exception(f"network error while fetching {url}") from e
+
+
+    async def crawl_page(self, current_url):
+        # Crawl pages belonging to the same domain
+        if urlsplit(current_url).netloc != self.base_domain:
+            return
+
+        # Don't crawl the same page twice
+        should_visit = await self.add_page_visit(current_url)
+
+        if not should_visit:
+            return
+
+        print(f"Crawling page: {current_url}...")
+
+        try:
+            async with self.semaphore:
+                html = await self.get_html(current_url)
+
+            data = extract_page_data(html, current_url)
+
+            # store the actual page data
+            normalized_url = normalize_url(current_url)
+            self.page_data[normalized_url] = data
+
+            # Crawl outgoing links
+            tasks = []
+
+            for url in data["outgoing_links"]:
+                tasks.append(
+                    asyncio.create_task(
+                        self.crawl_page(url)
+                    )
+                )
+
+            await asyncio.gather(*tasks)
+        except Exception as e:
+            print(f"Error crawling {current_url}: {e}")
+
+    async def crawl(self):
+        await self.crawl_page(self.base_url)
+        return self.page_data
+
 
 class PageData(TypedDict):
     url: str
@@ -11,57 +106,9 @@ class PageData(TypedDict):
     image_urls: list[str]
 
 
-
-def crawl_page(
-    base_url: str,
-    current_url: str | None = None,
-    page_data: dict[str, PageData] | None = None
-) -> dict[str, PageData]:
-    # initialize variables with None value
-    if current_url is None:
-        current_url = base_url
-    if page_data is None:
-        page_data = {}
-
-    # compare domains
-    if urlsplit(current_url).netloc != urlsplit(base_url).netloc:
-        return page_data
-
-    # check current url to see whether it has been crawled
-    normalized_url = normalize_url(current_url)
-    if normalized_url in page_data:
-        return page_data
-
-    # get html content from the current url
-    print(f'Crawling page on link: "{current_url}"')
-    html = get_html(current_url)
-    if html is None:
-        return page_data
-
-    # Extract current page's data
-    page_data[normalized_url] = extract_page_data(html, current_url)
-
-    # Recursively crawl each URL
-    for url in get_urls_from_html(html, base_url):
-        crawl_page(base_url, url, page_data)
-
-    return page_data
-
-
-
-def get_html(url: str):
-    try:
-        r = requests.get(url, headers={"User-Agent": "BootCrawler/1.0"})
-    except Exception as e:
-        raise Exception(f"network error while fetching {url}: {e}")
-    if r.status_code >= 400:
-        raise Exception(f"HTTP error: {r.status_code} {r.reason}")
-
-    content_type = r.headers.get("content-type", "")
-    if "text/html" not in r.headers["content-type"]:
-        raise Exception(f"non-HTML response: {content_type}")
-
-    return r.text
+async def crawl_site_async(base_url):
+    async with AsyncCrawler(base_url, 5) as crawler:
+        return await crawler.crawl()
 
 
 def extract_page_data(html: str, page_url: str) -> PageData:
