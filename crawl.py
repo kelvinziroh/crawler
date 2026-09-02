@@ -10,6 +10,7 @@ class AsyncCrawler():
         self,
         base_url,
         max_concurrency,
+        max_pages,
     ):
         self.base_url = base_url
         self.base_domain = urlsplit(base_url).netloc
@@ -17,6 +18,9 @@ class AsyncCrawler():
         self.lock = asyncio.Lock()
         self.semaphore = asyncio.Semaphore(max_concurrency)
         self.session = aiohttp.ClientSession()
+        self.max_pages = max_pages
+        self.max_pages_reached = False
+
 
     async def __aenter__(self):
         return self
@@ -31,8 +35,15 @@ class AsyncCrawler():
             if normalized_url in self.page_data:
                 return False
 
-            # Mark as visitied
+            if len(self.page_data) >= self.max_pages:
+                if not self.max_pages_reached:
+                    self.max_pages_reached = True
+                    print("Reached maximum number of pages to crawl.")
+
+                return False
+
             self.page_data[normalized_url] = None
+
             return True
 
     async def get_html(self, url):
@@ -80,14 +91,10 @@ class AsyncCrawler():
             self.page_data[normalized_url] = data
 
             # Crawl outgoing links
-            tasks = []
-
-            for url in data["outgoing_links"]:
-                tasks.append(
-                    asyncio.create_task(
-                        self.crawl_page(url)
-                    )
-                )
+            tasks = [
+                asyncio.create_task(self.crawl_page(url))
+                for url in data["outgoing_links"]
+            ]
 
             await asyncio.gather(*tasks)
         except Exception as e:
@@ -106,8 +113,8 @@ class PageData(TypedDict):
     image_urls: list[str]
 
 
-async def crawl_site_async(base_url):
-    async with AsyncCrawler(base_url, 5) as crawler:
+async def crawl_site_async(base_url, max_concurrency, max_pages):
+    async with AsyncCrawler(base_url, max_concurrency, max_pages) as crawler:
         return await crawler.crawl()
 
 
